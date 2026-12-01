@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>SNOWLINE – Extreme Winter Racing</title>
+<meta name="description" content="SNOWLINE: Winter-Rennspiel mit offener Welt – Berge, Dörfer, gefrorener See, Schneesturm, Rennen, Garage. Ein Maxi-D-Spiel.">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#070b14;--panel:rgba(10,16,30,.82);--line:rgba(160,210,255,.18);--txt:#eaf3ff;--mut:#8fa6c4;--acc:#5ad1ff;--hot:#ff4d6a;--gold:#ffcf4a}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);font-family:Inter,system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hide{display:none!important}
+.scr{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;background:radial-gradient(ellipse at 50% 120%,rgba(7,11,20,.2),rgba(7,11,20,.75))}
+h1.logo{font-family:Rajdhani;font-weight:700;font-size:clamp(54px,12vw,130px);letter-spacing:.12em;margin:0;line-height:.9;background:linear-gradient(180deg,#fff 30%,#9fd8ff);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 0 60px rgba(90,209,255,.25)}
+.sub{font-family:Rajdhani;letter-spacing:.5em;color:var(--acc);font-size:clamp(12px,2.2vw,18px);margin:6px 0 26px;text-align:center}
+.mgrid{display:grid;grid-template-columns:repeat(3,minmax(0,200px));gap:10px;width:min(640px,100%)}
+.mb{font:700 18px Rajdhani;letter-spacing:.08em;text-transform:uppercase;color:var(--txt);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 10px;cursor:pointer;transition:.15s;backdrop-filter:blur(6px)}
+.mb:hover,.mb:focus-visible{border-color:var(--acc);transform:translateY(-2px);outline:none;background:rgba(20,40,70,.85)}
+.mb.pri{grid-column:span 3;background:linear-gradient(135deg,#1a6ad8,#5ad1ff);border:0;font-size:24px}
+.mb small{display:block;font:500 12px Inter;text-transform:none;letter-spacing:0;color:var(--mut);margin-top:3px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px;width:min(900px,100%);max-height:92vh;overflow:auto;backdrop-filter:blur(10px)}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}.ph h2{margin:0;font:700 30px Rajdhani;letter-spacing:.08em}
+.btn{font:700 15px Rajdhani;letter-spacing:.06em;color:var(--txt);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:9px 14px;cursor:pointer}.btn:hover{border-color:var(--acc)}.btn.pri{background:linear-gradient(135deg,#1a6ad8,#5ad1ff);border:0}.btn:disabled{opacity:.45}
+.races{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.rc{text-align:left;padding:14px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.04);cursor:pointer;color:var(--txt);font:inherit}.rc:hover{border-color:var(--acc)}.rc b{font:700 20px Rajdhani;display:block}.rc span{color:var(--mut);font-size:13px}.rc i{font-style:normal;color:var(--gold);font-size:13px;display:block;margin-top:6px}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5;font-family:Rajdhani}
+#speedo{position:absolute;right:18px;bottom:16px;width:200px;height:200px}
+#mini{position:absolute;left:16px;bottom:16px;width:190px;height:190px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(5,10,20,.55)}
+#raceInfo{position:absolute;left:18px;top:14px;font-weight:700;text-shadow:0 2px 8px rgba(0,0,0,.6)}#raceInfo .pos{font-size:56px;line-height:.9}#raceInfo .pos small{font-size:24px;color:var(--mut)}#raceInfo .ln{font-size:20px}
+#topR{position:absolute;right:18px;top:14px;text-align:right;font-weight:600;text-shadow:0 2px 8px rgba(0,0,0,.6)}#topR .t{font-size:30px;font-weight:700}#topR .w{color:var(--mut);font-size:15px}
+#nitro{position:absolute;right:226px;bottom:26px;width:12px;height:120px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden}#nitro i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(0deg,#ff4d6a,#ffcf4a)}
+#big{position:fixed;left:50%;top:32%;transform:translate(-50%,-50%);font:700 clamp(60px,14vw,150px) Rajdhani;color:#fff;text-shadow:0 0 40px rgba(90,209,255,.6);pointer-events:none;z-index:7;opacity:0}#big.pop{animation:pop 1s ease-out}@keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(2)}20%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(.9)}}
+#toast{position:fixed;left:50%;top:16%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 18px;font:700 18px Rajdhani;letter-spacing:.04em;z-index:8;pointer-events:none;opacity:0;transition:opacity .3s;text-align:center;max-width:90vw}#toast.on{opacity:1}
+#hint{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);background:rgba(10,16,30,.8);border:1px solid var(--acc);border-radius:10px;padding:6px 14px;font:700 17px Rajdhani;z-index:8;pointer-events:none}
+#cp{position:fixed;left:50%;top:70px;transform:translateX(-50%);font:700 18px Rajdhani;z-index:6;pointer-events:none;text-shadow:0 2px 8px #000}
+#drift{position:fixed;left:50%;top:110px;transform:translateX(-50%);font:700 34px Rajdhani;color:var(--gold);z-index:6;pointer-events:none;text-shadow:0 2px 10px #000}
+#garage .gw{display:grid;grid-template-columns:260px 1fr;gap:14px}#garage .side{display:flex;flex-direction:column;gap:6px;max-height:70vh;overflow:auto}
+.vc{text-align:left;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--txt);cursor:pointer;font:600 14px Inter}.vc.on{border-color:var(--acc);background:rgba(90,209,255,.12)}.vc small{display:block;color:var(--mut);font-weight:400}.vc.lock{opacity:.7}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.tabs .btn.on{border-color:var(--acc);background:rgba(90,209,255,.18)}
+.sw{width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.3);cursor:pointer;display:inline-block;margin:3px}.sw.on{outline:3px solid #fff}
+.stat{display:grid;grid-template-columns:110px 1fr;gap:6px;align-items:center;font-size:13px;color:var(--mut);margin:3px 0}.stat i{height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden;display:block}.stat b{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--hot))}
+.coins{color:var(--gold);font:700 20px Rajdhani}
+#res .big{font:700 64px Rajdhani;line-height:1}#res .row{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+#touch{position:fixed;inset:0;z-index:6;pointer-events:none}#touch button{position:absolute;pointer-events:auto;width:70px;height:70px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(10,20,40,.45);color:#fff;font:700 16px Rajdhani}
+.set{display:grid;grid-template-columns:180px 1fr;gap:10px;align-items:center;margin:8px 0}
+@media (max-width:760px){.mgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.mb.pri{grid-column:span 2}#garage .gw{grid-template-columns:1fr}#garage .side{max-height:28vh}#speedo{width:140px;height:140px;bottom:150px}#mini{width:120px;height:120px;bottom:150px}#nitro{right:160px;bottom:160px;height:80px}#raceInfo .pos{font-size:40px}}
+@media (max-height:480px){.sub{margin-bottom:10px}.mb{padding:9px}.mb.pri{font-size:18px}h1.logo{font-size:52px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" class="hide">
+  <div id="raceInfo"></div>
+  <div id="topR"><div class="t" id="tm"></div><div class="w" id="wx"></div><div class="w" id="cnt"></div></div>
+  <canvas id="speedo" width="400" height="400"></canvas><canvas id="mini" width="380" height="380"></canvas><div id="nitro"><i></i></div>
+  <div id="cp"></div><div id="drift"></div>
+</div>
+<div id="big"></div><div id="toast"></div><div id="hint" class="hide"></div>
+<div id="menu" class="scr">
+  <h1 class="logo">SNOWLINE</h1><div class="sub">EXTREME WINTER RACING</div>
+  <div class="mgrid">
+    <button class="mb pri" id="bFree">Freie Fahrt<small>Erkunde die Winterwelt – Rennen starten an den Fahnen</small></button>
+    <button class="mb" id="bRaces">Rennen<small>Rundkurs, Bergrennen, Drift …</small></button>
+    <button class="mb" id="bGarage">Garage<small>Autos, Lack, Tuning</small></button>
+    <button class="mb" id="bSet">Einstellungen<small>Grafik, Ton, Steuerung</small></button>
+  </div>
+  <div class="sub" style="margin:16px 0 0;letter-spacing:.2em;font-size:13px">🪙 <span id="mCoins">0</span> · ❄️ <span id="mCry">0</span>/30 Eiskristalle</div>
+</div>
+<div id="races" class="scr hide"><div class="panel"><div class="ph"><h2>RENNEN</h2><button class="btn" data-back>Zurück</button></div><div class="races" id="raceList"></div></div></div>
+<div id="garage" class="scr hide"><div class="panel"><div class="ph"><h2>GARAGE</h2><span class="coins">🪙 <span id="gCoins">0</span></span><button class="btn" data-back>Fertig</button></div>
+  <div class="gw"><div class="side" id="vehList"></div><div><div class="tabs" id="gTabs"></div><div id="gBody"></div></div></div></div></div>
+<div id="settings" class="scr hide"><div class="panel" style="width:min(560px,100%)"><div class="ph"><h2>EINSTELLUNGEN</h2><button class="btn" data-back>Zurück</button></div><div id="setBody"></div></div></div>
+<div id="pause" class="scr hide"><div class="panel" style="width:min(420px,100%);text-align:center"><h2 style="font:700 34px Rajdhani;margin:0 0 14px">PAUSE</h2><div style="display:grid;gap:8px"><button class="btn pri" id="pRes">Weiter</button><button class="btn" id="pRestart">Neustart</button><button class="btn" id="pRoad">Auf die Straße setzen (R)</button><button class="btn" id="pGarage">Garage</button><button class="btn" id="pMenu">Hauptmenü</button></div></div></div>
+<div id="res" class="scr hide"><div class="panel" style="width:min(520px,100%);text-align:center"><div id="rT" style="font:700 22px Rajdhani;color:var(--acc);letter-spacing:.2em"></div><div class="big" id="rP"></div><div id="rS" style="margin-top:6px;color:var(--mut)"></div><div id="rR" class="coins" style="margin-top:8px"></div><div class="row"><button class="btn pri" id="rAgain">Nochmal</button><button class="btn" id="rFree">Weiterfahren</button><button class="btn" id="rMenu">Menü</button></div></div></div>
+<div id="touch" class="hide"><button id="tL" style="left:16px;bottom:24px">◀</button><button id="tR" style="left:96px;bottom:24px">▶</button><button id="tG" style="right:16px;bottom:24px">GAS</button><button id="tB" style="right:96px;bottom:24px">BREMS</button><button id="tH" style="right:16px;bottom:104px">HAND</button><button id="tN" style="right:96px;bottom:104px">NITRO</button><button id="tC" style="right:16px;top:90px;width:54px;height:54px">📷</button><button id="tE" style="right:80px;top:90px;width:54px;height:54px">E</button><button id="tP" style="right:144px;top:90px;width:54px;height:54px">II</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/monsters.js?v=1"></script>
+<script src="js/world.js?v=2"></script>
+<script src="js/cars.js?v=1"></script>
+<script src="js/main.js?v=1"></script>
+<script src="advent-core.js?v=1"></script>
+<script src="advent.js?v=1"></script>
+<script src="lang-core.js?v=1"></script>
+<script src="lang.js?v=1"></script>
+<script src="bday.js?v=1"></script>
+</body>
+</html>
