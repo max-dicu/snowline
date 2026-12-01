@@ -137,8 +137,8 @@
     C.x = nx; C.z = nz;
     // Höhe, Sprünge, Federung
     const g1 = SL.ground(C.x, C.z, GR); const gh = g1.h;
-    if (!C.air) { const hs = Math.hypot(C.vx, C.vz), vyG = clamp((gh - C.y) / Math.max(dt, .008), -hs * .7 - 3, hs * .42 + .5); if (vyG < C.vy - 9.81 * dt - 3 && hs > 12 && C.vy > 1.5) { C.air = true; C.vy = clamp(C.vy, -6, 8.5); } else { C.vy = vyG; C.y = gh; } }
-    if (C.air) { C.vy -= 9.81 * 1.6 * dt; C.y += C.vy * dt; if (C.y > gh + 6) { C.y = gh + 6; C.vy = Math.min(C.vy, 0); } if (C.y <= gh) { const imp = -C.vy; C.y = gh; C.air = false; C.suspV -= imp * .06; C.landed = imp; } }
+    if (!C.air) { const hs = Math.hypot(C.vx, C.vz), vyG = clamp((gh - C.y) / Math.max(dt, .008), -25, 25); C.vySm = lerp(C.vySm || 0, vyG, Math.min(1, dt * 5)); if (C.vySm > 4 && gh < C.y - .08 && hs > 15) { C.air = true; C.vy = Math.min(C.vySm, 8); } else { C.vy = C.vySm; C.y = gh; } }
+    if (C.air) { C.vy -= 9.81 * 1.6 * dt; C.y += C.vy * dt; if (C.y > gh + 6) { C.y = gh + 6; C.vy = Math.min(C.vy, 0); } if (C.y <= gh) { const imp = -C.vy; C.y = gh; C.air = false; C.vySm = 0; C.suspV -= imp * .06; C.landed = imp; } }
     // Neigung aus dem Boden
     const L = C.model.len * .45, W2 = C.model.wid * .45;
     const hf = SL.ground(C.x + nfx * L, C.z + nfz * L, GR2).h, hb = SL.ground(C.x - nfx * L, C.z - nfz * L, GR2).h, hr = SL.ground(C.x + nrx * W2, C.z + nrz * W2, GR2).h, hl = SL.ground(C.x - nrx * W2, C.z - nrz * W2, GR2).h;

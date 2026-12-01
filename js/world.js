@@ -81,7 +81,7 @@
     if (r.R && r.d < r.R.w / 2 + .6) { o.h = r.y; o.surf = r.R.ice ? 2 : 0; o.road = r.R; o.s = r.s; return o; }
     const dl = Math.hypot(x - LAKE.x, z - LAKE.z);
     if (dl < LAKE.r - 6) { o.h = -.2; o.surf = 2; o.road = null; return o; }
-    o.h = Math.max(terrH(x, z), dl < LAKE.r + 10 ? -.2 : -1e9); o.surf = terrH(x, z) > 140 ? 3 : 1; o.road = null; return o;
+    let th = Math.max(terrH(x, z), dl < LAKE.r + 10 ? -.2 : -1e9); if (r.R && r.d < r.R.w / 2 + 9) { let u = (r.d - r.R.w / 2 - .6) / 8.4; u = u < 0 ? 0 : u > 1 ? 1 : u; u = u * u * (3 - 2 * u); th = r.y + (th - r.y) * u; } o.h = th; o.surf = terrH(x, z) > 140 ? 3 : 1; o.road = null; return o;
   };
   // ---------- Texturen ----------
   function ctex(w, h, f, rep) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; if (rep) t.repeat.set(rep, rep); t.anisotropy = 8; return t; }
@@ -191,6 +191,22 @@
         ['mathilda', TOWNS.tannheim.x + 10, TOWNS.tannheim.z - 10, 1.4, 1], ['zeuge', 2100, -2000, 30, -2.2], ['viktor', 2000, 1900, 35, -2.4], ['masik', -2050, 500, 40, 1.6]
       ];
       for (const [k, x, z, s, ry, o] of G) { const g = MDM.build(k); const y = o && o.fly ? o.fly : SL.ground(x, z).h; g.position.set(x, y - (o && o.peek ? s * 1.6 : 0), z); g.rotation.y = ry; g.scale.setScalar(s); if (s > 5) g.traverse((q) => { if (q.isMesh) { q.castShadow = false; q.material = q.material.clone(); q.material.fog = true; } }); scene.add(g); W.giants.push({ g, k, o: o || {}, x, z, s, t: Math.random() * 10 }); }
+      // ---- Hintergrund-Armee: viele Monster und riesige Bosse aus allen Spielen ----
+      let q = 1; try { q = JSON.parse(localStorage.getItem('snowline-v1') || '{}').set.q; if (q === undefined) q = 1; } catch (e) { q = 1; }
+      const N = q === 0 ? 60 : q === 1 ? 120 : 170; let sd = 4242; const rr = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
+      const KK = MDM.KINDS.filter((k) => k !== 'mathilda'), tr = {};
+      let made = 0, tries = 0;
+      while (made < N && tries++ < N * 30) {
+        const boss = rr() < .1, big = !boss && rr() < .3; const s = boss ? 80 + rr() * 70 : big ? 30 + rr() * 40 : 7 + rr() * 22;
+        const x = (rr() - .5) * SIZE * (boss ? .96 : .9), z = (rr() - .5) * SIZE * (boss ? .96 : .9);
+        const rd = SL.nearRoad(x, z, tr); if (rd.R && rd.d < 25 + s * (boss ? 2.5 : 1.3)) continue;
+        if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 20) continue; let nearTown = false; for (const t of Object.values(TOWNS)) if (Math.hypot(x - t.x, z - t.z) < 160 + s) nearTown = true; if (nearTown) continue;
+        const k = KK[Math.floor(rr() * KK.length)]; const g = MDM.bake(k); const peek = boss && rr() < .5;
+        const y = SL.ground(x, z).h - (peek ? s * 1.3 : 0); g.position.set(x, y, z); g.rotation.y = Math.atan2(-x, -z) + (rr() - .5) * 1.2; g.scale.setScalar(s); scene.add(g);
+        W.giants.push({ g, k, o: { bk: true, ph: rr() * 9, peek2: peek }, x, z, s, t: 0, y0: y }); made++;
+      }
+      // Walross-Herde am See und Nina-Armee am Waldrand
+      for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, r2 = LAKE.r + 30 + rr() * 40, x = LAKE.x + Math.cos(a) * r2, z = LAKE.z + Math.sin(a) * r2; if (SL.nearRoad(x, z, tr).d < 14) continue; const g = MDM.bake('walross'); const s = 3 + rr() * 5; g.position.set(x, SL.ground(x, z).h, z); g.rotation.y = Math.atan2(LAKE.x - x, LAKE.z - z); g.scale.setScalar(s); scene.add(g); W.giants.push({ g, k: 'walross', o: { bk: true, ph: rr() * 9 }, x, z, s, t: 0, y0: g.position.y }); }
     }
     return W;
   };
@@ -201,6 +217,7 @@
       if (o.walk) { const [x0, z0, x1, z1] = o.walk; G.u = (G.u || 0) + dt * o.sp / Math.hypot(x1 - x0, z1 - z0); const k = (Math.sin(G.u * Math.PI) + 1) / 2, x = lerp(x0, x1, k), z = lerp(z0, z1, k); const dx = x - G.g.position.x, dz = z - G.g.position.z; if (Math.abs(dx) + Math.abs(dz) > 1e-4) G.g.rotation.y = Math.atan2(dx, dz); G.g.position.x = x; G.g.position.z = z; G.g.position.y = SL.ground(x, z).h; }
       if (o.fly) G.g.position.y = o.fly + Math.sin(G.t * .3) * 20;
       if (o.night) G.g.visible = night > .4;
+      if (o.bk) { G.g.rotation.z = Math.sin(G.t * .35 + o.ph) * .035; if (o.peek2) G.g.position.y = G.y0 + (Math.sin(G.t * .12 + o.ph) * .5 + .5) * G.s * .9; continue; }
       if (o.peek) G.g.position.y = SL.ground(G.x, G.z).h - G.s * (1.6 - (Math.sin(G.t * .15) * .5 + .5) * 1.1);
     }
   };
