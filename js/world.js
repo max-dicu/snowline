@@ -49,7 +49,7 @@
   const L0 = LAKE;
   const ring = []; for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; const rr = L0.r + 95 + Math.sin(a * 3) * 30; ring.push([L0.x + Math.cos(a) * rr, L0.z + Math.sin(a) * rr]); }
   SL.R_RING = road('Frostring', ring, true, 14);
-  const icering = []; for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; const rr = L0.r * .62 + Math.sin(a * 2) * 40; icering.push([L0.x + Math.cos(a) * rr, L0.z + Math.sin(a) * rr]); }
+  const icering = []; for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2; const rr = L0.r * .62 + Math.sin(a * 2) * 40; icering.push([L0.x + Math.cos(a) * rr, L0.z + Math.sin(a) * rr]); }
   SL.R_ICE = road('Eissee-Kurs', icering, true, 16); SL.R_ICE.ice = true;
   SL.R_HWY = road('Talstraße', [[TOWNS.tannheim.x, TOWNS.tannheim.z], [-380, 300], [-120, 150], [L0.x - L0.r - 95, L0.z + 40], [L0.x - 200, L0.z + 330], [L0.x + 120, L0.z + 430], [560, 520], [TOWNS.eisdorf.x - 80, TOWNS.eisdorf.z - 30], [TOWNS.eisdorf.x, TOWNS.eisdorf.z]], false, 13);
   SL.R_PASS = road('Gipfelpass', [[TOWNS.tannheim.x, TOWNS.tannheim.z], [-760, 260], [-860, 60], [-760, -120], [-960, -260], [-860, -420], [-1080, -520], [-980, -680], [-1180, -760], [-1120, -900], [TOWNS.gipfel.x + 60, TOWNS.gipfel.z + 40]], false, 11);
@@ -193,11 +193,11 @@
       for (const [k, x, z, s, ry, o] of G) { const g = MDM.build(k); const y = o && o.fly ? o.fly : SL.ground(x, z).h; g.position.set(x, y - (o && o.peek ? s * 1.6 : 0), z); g.rotation.y = ry; g.scale.setScalar(s); if (s > 5) g.traverse((q) => { if (q.isMesh) { q.castShadow = false; q.material = q.material.clone(); q.material.fog = true; } }); scene.add(g); W.giants.push({ g, k, o: o || {}, x, z, s, t: Math.random() * 10 }); }
       // ---- Hintergrund-Armee: viele Monster und riesige Bosse aus allen Spielen ----
       let q = 1; try { q = JSON.parse(localStorage.getItem('snowline-v1') || '{}').set.q; if (q === undefined) q = 1; } catch (e) { q = 1; }
-      const N = q === 0 ? 60 : q === 1 ? 120 : 170; let sd = 4242; const rr = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
+      const N = 8; let sd = 4242; const rr = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
       const KK = MDM.KINDS.filter((k) => k !== 'mathilda'), tr = {};
       let made = 0, tries = 0;
       while (made < N && tries++ < N * 30) {
-        const boss = rr() < .1, big = !boss && rr() < .3; const s = boss ? 80 + rr() * 70 : big ? 30 + rr() * 40 : 7 + rr() * 22;
+        const boss = false, big = rr() < .25; const s = boss ? 80 + rr() * 70 : big ? 30 + rr() * 40 : 7 + rr() * 22;
         const x = (rr() - .5) * SIZE * (boss ? .96 : .9), z = (rr() - .5) * SIZE * (boss ? .96 : .9);
         const rd = SL.nearRoad(x, z, tr); if (rd.R && rd.d < 25 + s * (boss ? 2.5 : 1.3)) continue;
         if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 20) continue; let nearTown = false; for (const t of Object.values(TOWNS)) if (Math.hypot(x - t.x, z - t.z) < 160 + s) nearTown = true; if (nearTown) continue;
