@@ -116,7 +116,8 @@
   $('tC').onclick = () => onKey('KeyC'); $('tE').onclick = () => onKey('KeyE'); $('tP').onclick = () => onKey('Escape');
   let drag = null, orbitY = 0, orbitP = 0, mlock = false, mIdle = 9;
   document.addEventListener('pointerlockchange', () => { mlock = document.pointerLockElement === renderer.domElement; });
-  renderer.domElement.addEventListener('click', () => { if ((G.state === 'free' || G.state === 'race') && !('ontouchstart' in window) && !mlock) try { renderer.domElement.requestPointerLock(); } catch (e) { /* egal */ } });
+  window.lockMouse = () => { if (!isTouch && !mlock && (G.state === 'free' || G.state === 'race')) try { renderer.domElement.requestPointerLock(); } catch (e) { /* egal */ } };
+  renderer.domElement.addEventListener('click', () => { if ((G.state === 'free' || G.state === 'race') && !isTouch && !mlock) try { renderer.domElement.requestPointerLock(); } catch (e) { /* egal */ } });
   addEventListener('mousemove', (e) => { if (!mlock) return; orbitY -= e.movementX * .0035 * S.set.sens; orbitP = clamp(orbitP + e.movementY * .0025, -.3, .9); mIdle = 0; });
   const slI = document.createElement('div'); slI.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:50;background:rgba(10,20,40,.8);color:#9fd0ff;font:bold 15px Arial;padding:6px 12px;border-radius:10px;border:1px solid #4a8acf;display:none;pointer-events:none'; slI.textContent = '🔒 SHIFTLOCK – Maus steuert die Kamera (Shift zum Lösen)'; document.body.appendChild(slI); document.addEventListener('pointerlockchange', () => { slI.style.display = document.pointerLockElement === renderer.domElement ? 'block' : 'none'; });
   addEventListener('keydown', (e) => { if ((e.code === 'KeyL' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat && (G.state === 'free' || G.state === 'race')) { if (mlock) document.exitPointerLock(); else try { renderer.domElement.requestPointerLock(); } catch (er) { /* egal */ } } });
@@ -166,7 +167,7 @@
     for (let i = 0; i < rc.ai; i++) { const def = SL.CARS.filter((c) => !c.adv)[(i * 3 + rc.id.length) % 10]; const cust = { paint: ['#ff4d6a', '#ffcf4a', '#3ad08a', '#a060ff', '#ff8a2a', '#4ac0ff'][i % 6] }; const C = SL.newCar(def, cust); scene.add(C.model.root); const off = (i % 2 ? 1 : -1) * R.w * .22, ss = s0 - dir * (24 + Math.floor((i + 1) / 2) * 10 + (i % 2) * 5); const q = roadPose(R, ss, off); SL.placeCar(C, q.x, q.z, rc.rev ? q.h + Math.PI : q.h); C.ai = { s: ss, off, v: 0, skill: .86 + i * .025 + Math.random() * .04, name: ['Lina Frost', 'Jarek Kufe', 'Mia Gletscher', 'Tomasz Wind', 'Elif Schnee', 'Noah Eis'][i] }; ai.push(C); }
     G.race = { rc, R, dir, gates: buildGates(rc), next: 0, lap: 1, t: -3.5, ai, done: false, finishOrder: [], startS: s0, drift: 0, prog: 0 };
     G.race.gates[0].ban.material = gateNext;
-    G.state = 'race'; showOnly('hud'); G.count = 4; toast(rc.n + ' · ' + rc.type);
+    G.state = 'race'; showOnly('hud'); G.count = 4; window.lockMouse(); toast(rc.n + ' · ' + rc.type);
   }
   function endRace(silent) {
     if (!G.race) return; for (const C of G.race.ai) scene.remove(C.model.root); for (const g of G.race.gates) scene.remove(g.g); G.race = null; wx.todSpeed = 1 / 720; if (!silent) G.state = 'free';
@@ -298,9 +299,9 @@
   const SCR = ['menu', 'races', 'garage', 'settings', 'pause', 'res', 'hud'];
   function showOnly(id) { for (const s of SCR) $(s).classList.toggle('hide', s !== id); $('touch').classList.toggle('hide', !(id === 'hud' && isTouch)); $('mCoins').textContent = S.coins.toLocaleString('de-DE'); $('mCry').textContent = S.cry.length; }
   function toMenu() { endRace(true); if (G.car) { scene.remove(G.car.model.root); G.car = null; } G.state = 'menu'; showOnly('menu'); }
-  function startFree() { audio(); endRace(true); const p = roadPose(SL.R_TOWN, 30); spawnPlayer(p.x, p.z, p.h); G.state = 'free'; wx.todSpeed = 1 / 720; showOnly('hud'); toast('Freie Fahrt – erkunde die Berge! (C = Kamera, R = zurück auf die Straße)'); }
+  function startFree() { audio(); endRace(true); const p = roadPose(SL.R_TOWN, 30); spawnPlayer(p.x, p.z, p.h); G.state = 'free'; wx.todSpeed = 1 / 720; showOnly('hud'); window.lockMouse(); toast('Freie Fahrt – erkunde die Berge! (C = Kamera, R = zurück auf die Straße)'); }
   function pause() { G.prev = G.state; G.state = 'pause'; showOnly('pause'); if (AC) AC.suspend(); }
-  function resume() { G.state = G.prev || 'free'; showOnly('hud'); if (AC) AC.resume(); last = performance.now(); }
+  function resume() { G.state = G.prev || 'free'; showOnly('hud'); if (AC) AC.resume(); last = performance.now(); window.lockMouse(); }
   $('bFree').onclick = () => { SFX.click(); startFree(); };
   $('bRaces').onclick = () => { audio(); SFX.click(); renderRaces(); showOnly('races'); };
   $('bGarage').onclick = () => { audio(); SFX.click(); openGarage(); };
