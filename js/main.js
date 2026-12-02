@@ -114,7 +114,11 @@
   const bindT = (id, k) => { const b = $(id); const on = (e) => { e.preventDefault(); TI[k] = 1; audio(); }, off = (e) => { e.preventDefault(); TI[k] = 0; }; b.addEventListener('touchstart', on, { passive: false }); b.addEventListener('touchend', off, { passive: false }); b.addEventListener('mousedown', on); b.addEventListener('mouseup', off); };
   bindT('tL', 'l'); bindT('tR', 'r'); bindT('tG', 'g'); bindT('tB', 'b'); bindT('tH', 'h'); bindT('tN', 'n');
   $('tC').onclick = () => onKey('KeyC'); $('tE').onclick = () => onKey('KeyE'); $('tP').onclick = () => onKey('Escape');
-  let drag = null, orbitY = 0, orbitP = 0;
+  let drag = null, orbitY = 0, orbitP = 0, mlock = false, mIdle = 9;
+  document.addEventListener('pointerlockchange', () => { mlock = document.pointerLockElement === renderer.domElement; });
+  renderer.domElement.addEventListener('click', () => { if ((G.state === 'free' || G.state === 'race') && !('ontouchstart' in window) && !mlock) try { renderer.domElement.requestPointerLock(); } catch (e) { /* egal */ } });
+  addEventListener('mousemove', (e) => { if (!mlock) return; orbitY -= e.movementX * .0035 * S.set.sens; orbitP = clamp(orbitP + e.movementY * .0025, -.3, .9); mIdle = 0; });
+  addEventListener('keydown', (e) => { if (e.code === 'KeyL' && (G.state === 'free' || G.state === 'race')) { if (mlock) document.exitPointerLock(); else try { renderer.domElement.requestPointerLock(); } catch (er) { /* egal */ } } });
   $('c').addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; audio(); });
   addEventListener('pointermove', (e) => { if (!drag) return; orbitY -= (e.clientX - drag.x) * .006 * S.set.sens; orbitP = clamp(orbitP + (e.clientY - drag.y) * .004, -.3, .9); drag.x = e.clientX; drag.y = e.clientY; });
   addEventListener('pointerup', () => { drag = null; });
@@ -221,17 +225,18 @@
     const C = G.car; if (!C) return; const fx = Math.sin(C.h), fz = Math.cos(C.h);
     const spd = Math.abs(C.speed || 0);
     if (G.camMode === 0) {
-      if (!drag) { orbitY *= 1 - Math.min(1, dt * 1.5); orbitP *= 1 - Math.min(1, dt * 1.5); }
-      const dist = 7.5 + C.model.len * .55 + spd * .04, a = C.h + Math.PI + orbitY;
-      const want = new T.Vector3(C.x + Math.sin(a) * dist, C.y + 2.6 + C.model.cockpitY * .5 + orbitP * 6, C.z + Math.cos(a) * dist);
+      mIdle += dt; if (!drag && (!mlock || mIdle > 1.6)) { orbitY *= 1 - Math.min(1, dt * (mlock ? .8 : 1.5)); orbitP *= 1 - Math.min(1, dt * (mlock ? .8 : 1.5)); }
+      const dist = 7 + C.model.len * .5 - Math.min(1.6, spd * .028), a = C.h + Math.PI + orbitY;
+      const want = new T.Vector3(C.x + Math.sin(a) * dist, C.y + 2.3 - Math.min(.6, spd * .01) + C.model.cockpitY * .5 + orbitP * 6, C.z + Math.cos(a) * dist);
       const gy = SL.ground(want.x, want.z).h + 1.2; if (want.y < gy) want.y = gy;
       camPos.lerp(want, Math.min(1, dt * 5)); camLook.lerp(new T.Vector3(C.x + fx * 4, C.y + 1.4, C.z + fz * 4), Math.min(1, dt * 8));
-      cam.position.copy(camPos); cam.lookAt(camLook); cam.fov = lerp(cam.fov, 62 + spd * .25, dt * 3);
+      cam.position.copy(camPos); cam.lookAt(camLook); cam.fov = lerp(cam.fov, 60 + Math.min(22, spd * .35), dt * 3);
     } else {
       const hood = G.camMode === 1, m = C.model; const off = new T.Vector3(hood ? 0 : -.35 * (C.def.animal || C.def.body === 'sled' ? 0 : 1), hood ? m.cockpitY * .75 + .1 : m.cockpitY, hood ? m.len * .2 : (C.def.body === 'pusha' ? -1.4 : -.1));
       m.body.updateMatrixWorld(); const p = off.applyMatrix4(m.body.matrixWorld); cam.position.copy(p);
-      const look = new T.Vector3(0, hood ? m.cockpitY * .6 : m.cockpitY - .1, 30).applyMatrix4(m.body.matrixWorld); cam.up.set(0, 1, 0); cam.lookAt(look); cam.fov = lerp(cam.fov, 70 + spd * .2, dt * 3);
+      const look = new T.Vector3(0, hood ? m.cockpitY * .6 : m.cockpitY - .1, 30).applyMatrix4(m.body.matrixWorld); cam.up.set(0, 1, 0); cam.lookAt(look); cam.fov = lerp(cam.fov, 68 + Math.min(30, spd * .4), dt * 3);
     }
+    { const rough = C.air ? 0 : (C.surf === 0 ? .4 : C.surf === 2 ? .25 : 1) * Math.min(1, spd / 40); const a2 = rough * .035 + (C.tumble > 0 ? .08 : 0); if (a2 > 0) { cam.rotation.z += (Math.random() - .5) * a2 * .6; cam.position.y += (Math.random() - .5) * a2; } }
     cam.updateProjectionMatrix();
     G.shake = Math.max(0, (G.shake || 0) - dt * 2); if (G.shake > 0) cam.position.add(new T.Vector3((Math.random() - .5) * G.shake * .3, (Math.random() - .5) * G.shake * .3, 0));
   }
@@ -321,6 +326,7 @@
   let gTab = 'lack', gCar = null;
   const PAINTS = ['#e8e8ec', '#111214', '#d82a2a', '#ff6a10', '#ffcc00', '#3ad08a', '#2a6ad8', '#5ad1ff', '#a040ff', '#ff4fb0', '#8a1a1a', '#4a5a3a', '#d4af37', '#c8ccd4', '#2ad890', '#6a5048'];
   function openGarage(from) {
+    if (G.car && G.car.dmg > 0) { G.car.dmg = 0; G.car.bent = 0; toast('🔧 Auto repariert!'); }
     audio(); G.garageFrom = from || 'menu'; G.state = 'garage'; showOnly('garage');
     const p = W.spots.garage[0]; G.gSpot = { x: p.x, z: p.z - 2, y: SL.ground(p.x, p.z).h };
     rebuildGarageCar(); renderGarage();
@@ -375,7 +381,8 @@
       if (frozen || G.state === 'result') inp = { thr: 0, brk: 1, steer: 0, hb: false, boost: false };
       const others = G.race ? G.race.ai : [];
       const sub = 2; for (let i = 0; i < sub; i++) SL.stepCar(C, dt / sub, inp, wx, SOL, others);
-      if (C.hit > 4) { SFX.hit(Math.min(1, C.hit / 20)); G.shake = Math.min(1, C.hit / 15); }
+      if (C.hit > 4) { SFX.hit(Math.min(1, C.hit / 20)); G.shake = Math.min(1, C.hit / 15); if (C.hit > 12) toast('💥 Crash! Schaden ' + Math.round(C.dmg || 0) + ' % – in der Garage reparieren (E)'); }
+      if ((C.dmg || 0) > 40 && Math.random() < (C.dmg - 30) / 300) puff(C.x + Math.sin(C.h) * C.model.len * .35, C.y + C.model.cockpitY, C.z + Math.cos(C.h) * C.model.len * .35, 0, 1.5 + Math.random(), 0);
       if (C.landed) { G.shake = Math.min(1, C.landed / 12); C.landed = 0; for (let i = 0; i < 20; i++) puff(C.x, C.y + .3, C.z, 0, 2, 0); }
       // Schnee-Staub und Spuren
       const spd = Math.abs(C.speed);

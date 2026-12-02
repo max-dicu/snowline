@@ -101,8 +101,8 @@
     let vLong = C.vx * fx + C.vz * fz, vLat = C.vx * rx + C.vz * rz;
     const g0 = SL.ground(C.x, C.z, GR); C.surf = g0.surf; C.onRoad = g0.road;
     const surfK = g0.surf === 0 ? C.tireK.r : g0.surf === 2 ? D.ice * C.tireK.i : g0.surf === 3 ? D.snow * .8 * C.tireK.s : D.snow * C.tireK.s;
-    const grip = D.grip * surfK * (g0.surf === 0 ? wx.grip : Math.min(1, wx.grip + .2)) * (1 + up.susp * .05);
-    const vmax = (D.vmax * (1 + up.eng * .07) / 3.6) * (g0.surf === 0 ? 1 : g0.surf === 2 ? (D.body === 'walross' ? 1.1 : .85) : Math.min(1, .7 + D.snow * .25));
+    const dmgK = 1 - (C.dmg || 0) * .0025; const grip = D.grip * surfK * (g0.surf === 0 ? wx.grip : Math.min(1, wx.grip + .2)) * (1 + up.susp * .05) * dmgK;
+    const vmax = dmgK * (D.vmax * (1 + up.eng * .07) / 3.6) * (g0.surf === 0 ? 1 : g0.surf === 2 ? (D.body === 'walross' ? 1.1 : .85) : Math.min(1, .7 + D.snow * .25));
     const boostOn = inp.boost && C.boost > 0 && inp.thr > 0;
     if (!C.air) {
       const acc = D.acc * (1 + up.eng * .1) * (boostOn ? 1.6 : 1);
@@ -116,10 +116,10 @@
       vLong -= 9.81 * (hF / (2 * e)) * dt;
       // Lenkung und Querhaft (Handbremse = Drift)
       const spd = Math.abs(vLong), sF = clamp(spd / 6, 0, 1) * lerp(1, .38, clamp(spd / (vmax * .9), 0, 1));
-      const steerRate = D.steer * 1.9 * sF * Math.sign(vLong || 1);
+      const wt = clamp(-(C._aL || 0) * .012, -.25, .25); const steerRate = D.steer * 1.9 * sF * Math.sign(vLong || 1) * (1 + wt) * (C.tumble > 0 ? .1 : 1);
       const latGrip = grip * (inp.hb ? .22 : 1);
       C.yawV = lerp(C.yawV, inp.steer * steerRate + (inp.hb ? inp.steer * .9 * D.drift * sF : 0) - vLat * .02 * (inp.hb ? -1.5 : 0), Math.min(1, dt * (5 + grip * .4)));
-      vLat *= Math.exp(-latGrip * dt * (1 / D.drift));
+      const slipA = Math.abs(vLat) / Math.max(4, Math.abs(vLong)); const fall = slipA > .27 ? Math.max(.42, 1 - (slipA - .27) * 1.15) : 1; vLat *= Math.exp(-latGrip * fall * (1 - Math.min(.3, Math.abs(C._aL || 0) * .006)) * dt * (1 / D.drift));
       C.slip = clamp(Math.abs(vLat) / 6, 0, 1);
     } else { C.yawV *= 1 - dt * .5; }
     C.h += C.yawV * dt;
@@ -131,8 +131,8 @@
     // Hindernisse (Bäume, Häuser) und andere Autos
     C.hit = 0;
     const R0 = C.model.wid * .55;
-    for (const s of solids.near(nx, nz)) { const dx = nx - s.x, dz = nz - s.z, d = Math.hypot(dx, dz), mn = s.r + R0; if (d < mn && d > 1e-4) { const nX = dx / d, nZ = dz / d; nx = s.x + nX * mn; nz = s.z + nZ * mn; const vn = C.vx * nX + C.vz * nZ; if (vn < 0) { C.vx -= vn * nX * 1.4; C.vz -= vn * nZ * 1.4; C.hit = Math.max(C.hit, -vn); } C.vx *= .85; C.vz *= .85; } }
-    for (const o of others) { if (o === C) continue; const dx = nx - o.x, dz = nz - o.z, d = Math.hypot(dx, dz), mn = 2.4; if (d < mn && d > 1e-4) { const nX = dx / d, nZ = dz / d, push = (mn - d) / 2; nx += nX * push; nz += nZ * push; o.x -= nX * push; o.z -= nZ * push; const rv = (C.vx - (o.vx || 0)) * nX + (C.vz - (o.vz || 0)) * nZ; if (rv < 0) { C.vx -= rv * nX * .6; C.vz -= rv * nZ * .6; if (o.vx !== undefined) { o.vx += rv * nX * .6; o.vz += rv * nZ * .6; } C.hit = Math.max(C.hit, -rv * .7); } } }
+    for (const s of solids.near(nx, nz)) { const dx = nx - s.x, dz = nz - s.z, d = Math.hypot(dx, dz), mn = s.r + R0; if (d < mn && d > 1e-4) { const nX = dx / d, nZ = dz / d; nx = s.x + nX * mn; nz = s.z + nZ * mn; const vn = C.vx * nX + C.vz * nZ; if (vn < 0) { C.vx -= vn * nX * 1.25; C.vz -= vn * nZ * 1.25; const tang = C.vx * -nZ + C.vz * nX; C.yawV += clamp(tang * .02, -2.5, 2.5) * Math.min(1, -vn / 10) + (Math.random() - .5) * Math.min(2.5, -vn * .09); C.hit = Math.max(C.hit, -vn); if (-vn > 7) { C.dmg = Math.min(100, (C.dmg || 0) + (-vn - 7) * 2.4); C.bent = clamp((C.bent || 0) + (Math.random() - .5) * .02 * -vn, -.12, .12); } if (-vn > 24 && !(C.tumble > 0)) { C.tumble = 1.35; C.tumbleDir = Math.random() < .5 ? -1 : 1; C.vy = Math.max(C.vy, 5); C.air = true; } } C.vx *= .93; C.vz *= .93; } }
+    for (const o of others) { if (o === C) continue; const dx = nx - o.x, dz = nz - o.z, d = Math.hypot(dx, dz), mn = 2.4; if (d < mn && d > 1e-4) { const nX = dx / d, nZ = dz / d, push = (mn - d) / 2; nx += nX * push; nz += nZ * push; o.x -= nX * push; o.z -= nZ * push; const rv = (C.vx - (o.vx || 0)) * nX + (C.vz - (o.vz || 0)) * nZ; if (rv < 0) { C.vx -= rv * nX * .6; C.vz -= rv * nZ * .6; if (o.vx !== undefined) { o.vx += rv * nX * .6; o.vz += rv * nZ * .6; } C.hit = Math.max(C.hit, -rv * .7); C.yawV += (Math.random() - .5) * Math.min(1.5, -rv * .08); if (-rv > 8) C.dmg = Math.min(100, (C.dmg || 0) + (-rv - 8) * 1.2); } } }
     const lim = SL.HALF - 40; nx = clamp(nx, -lim, lim); nz = clamp(nz, -lim, lim);
     C.x = nx; C.z = nz;
     // Höhe, Sprünge, Federung
@@ -145,7 +145,7 @@
     if (!C.air) { C.pitch = lerp(C.pitch, Math.atan2(hf - hb, L * 2), Math.min(1, dt * 10)); C.roll = lerp(C.roll, Math.atan2(hr - hl, W2 * 2), Math.min(1, dt * 10)); }
     // Federung: Schwerpunkt neigt sich bei Bremsen/Kurven
     C.suspV += (-C.susp * 60 - C.suspV * 7) * dt; C.susp += C.suspV * dt;
-    const aLong = (vLong - (C._vl || 0)) / Math.max(dt, 1e-3); C._vl = vLong;
+    const aLong = (vLong - (C._vl || 0)) / Math.max(dt, 1e-3); C._vl = vLong; C._aL = lerp(C._aL || 0, clamp(aLong, -40, 40), Math.min(1, dt * 5)); if (C.tumble > 0) C.tumble -= dt;
     C.bodyPitch = lerp(C.bodyPitch || 0, clamp(-aLong * .004 * (1 + D.susp), -.08, .08), Math.min(1, dt * 6));
     C.bodyRoll = lerp(C.bodyRoll || 0, clamp(C.yawV * vLong * .004 * (1 + D.susp), -.1, .1), Math.min(1, dt * 6));
     // Gänge und Drehzahl
@@ -155,8 +155,8 @@
     C.rpm = lerp(C.rpm, 900 + clamp((sp - lo) / Math.max(1, hi - lo), 0, 1) * 6300 + (inp.thr && C.slip > .5 ? 800 : 0), Math.min(1, dt * 8));
     C.speed = vLong; C.wheelA += vLong * dt / C.model.r;
     // Modell
-    const m = C.model; m.root.position.set(C.x, C.y + C.susp * .3, C.z); m.root.rotation.set(0, C.h, 0, 'YXZ'); m.body.rotation.set(-C.pitch + C.bodyPitch, 0, C.roll + C.bodyRoll);
-    m.root.rotation.x = 0; m.body.position.y = C.susp * .2;
+    const m = C.model; m.root.position.set(C.x, C.y + C.susp * .3, C.z); m.root.rotation.set(0, C.h, 0, 'YXZ'); const tu = C.tumble > 0 ? (1 - C.tumble / 1.35) * Math.PI * 2 * (C.tumbleDir || 1) : 0; m.body.rotation.set(-C.pitch + C.bodyPitch, C.bent || 0, C.roll + C.bodyRoll + tu + (C.bent || 0) * .5);
+    m.root.rotation.x = 0; m.body.position.y = C.susp * .2 + (C.tumble > 0 ? Math.sin((1 - C.tumble / 1.35) * Math.PI) * m.wid * .6 : 0);
     for (const w of m.wheels) { w.spin.rotation.x = C.wheelA; if (w.front) w.piv.rotation.y = inp.steer * .45; }
     if (m.body.userData.animal && m.body.userData.animal.userData.anim) m.body.userData.animal.userData.anim(performance.now() / 1000 * (.4 + Math.abs(vLong) / 15));
     return C;
