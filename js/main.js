@@ -42,7 +42,7 @@
   const SOL = { near: (x, z) => SG.get(sk(Math.floor(x / SC), Math.floor(z / SC))) || [] };
   // ---------- Wetter und Tageszeit ----------
   const WX = { clear: { n: 'Klar', snow: 0, fog: .00035, wind: 0, grip: 1 }, light: { n: 'Leichter Schneefall', snow: .35, fog: .0007, wind: 2, grip: .92 }, heavy: { n: 'Starker Schneefall', snow: .8, fog: .0013, wind: 4, grip: .82 }, storm: { n: 'Schneesturm', snow: 1, fog: .0024, wind: 14, grip: .72 }, fog: { n: 'Nebel', snow: .08, fog: .0032, wind: 1, grip: .9 } };
-  const wx = { id: 'light', snow: .35, fog: .0007, wind: 2, grip: .92, next: 120, tod: (() => { try { const h = +new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', hour: 'numeric', hour12: false }).format(new Date()) % 24; return h / 24; } catch (e) { return .32; } })(), todSpeed: 1 / 720 };
+  const wx = { id: 'light', snow: .35, fog: .0007, wind: 2, grip: .92, next: 120, tod: (() => { try { const h = parseInt(new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', hour: 'numeric', hour12: false }).format(new Date()), 10) % 24; return h / 24; } catch (e) { return .32; } })(), todSpeed: 1 / 720 };
   function setWeather(id, now) { wx.id = id; if (now) { const d = WX[id]; wx.snow = d.snow; wx.fog = d.fog; wx.wind = d.wind; wx.grip = d.grip; } }
   const PN = isTouch ? 3500 : 8000, pPos = new Float32Array(PN * 3);
   for (let i = 0; i < PN; i++) { pPos[i * 3] = (Math.random() - .5) * 120; pPos[i * 3 + 1] = Math.random() * 60; pPos[i * 3 + 2] = (Math.random() - .5) * 120; }
@@ -66,7 +66,7 @@
     trFresh = false; trGeo.attributes.position.needsUpdate = true;
   }
   function updateEnv(dt, focus) {
-    wx.tod = (wx.tod + dt * wx.todSpeed) % 1;
+    if (!(wx.tod >= 0)) wx.tod = .32; wx.tod = (wx.tod + dt * wx.todSpeed) % 1;
     const a = (wx.tod - .25) * Math.PI * 2, sy = Math.sin(a), night = clamp((-sy + .08) * 3, 0, 1), dusk = clamp(1 - Math.abs(sy) * 4, 0, 1);
     const sd = new T.Vector3(Math.cos(a) * .7, sy, .45).normalize(); skyU.sd.value.copy(sd); skyU.night.value = night;
     const d = WX[wx.id]; wx.snow = lerp(wx.snow, d.snow, dt * .05); wx.fog = lerp(wx.fog, d.fog, dt * .05); wx.wind = lerp(wx.wind, d.wind, dt * .05); wx.grip = lerp(wx.grip, d.grip, dt * .05);
