@@ -42,7 +42,7 @@
   const SOL = { near: (x, z) => SG.get(sk(Math.floor(x / SC), Math.floor(z / SC))) || [] };
   // ---------- Wetter und Tageszeit ----------
   const WX = { clear: { n: 'Klar', snow: 0, fog: .00035, wind: 0, grip: 1 }, light: { n: 'Leichter Schneefall', snow: .35, fog: .0007, wind: 2, grip: .92 }, heavy: { n: 'Starker Schneefall', snow: .8, fog: .0013, wind: 4, grip: .82 }, storm: { n: 'Schneesturm', snow: 1, fog: .0024, wind: 14, grip: .72 }, fog: { n: 'Nebel', snow: .08, fog: .0032, wind: 1, grip: .9 } };
-  const wx = { id: 'light', snow: .35, fog: .0007, wind: 2, grip: .92, next: 120, tod: .32, todSpeed: 1 / 720 };
+  const wx = { id: 'light', snow: .35, fog: .0007, wind: 2, grip: .92, next: 120, tod: (() => { try { const h = +new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', hour: 'numeric', hour12: false }).format(new Date()) % 24; return h / 24; } catch (e) { return .32; } })(), todSpeed: 1 / 720 };
   function setWeather(id, now) { wx.id = id; if (now) { const d = WX[id]; wx.snow = d.snow; wx.fog = d.fog; wx.wind = d.wind; wx.grip = d.grip; } }
   const PN = isTouch ? 3500 : 8000, pPos = new Float32Array(PN * 3);
   for (let i = 0; i < PN; i++) { pPos[i * 3] = (Math.random() - .5) * 120; pPos[i * 3 + 1] = Math.random() * 60; pPos[i * 3 + 2] = (Math.random() - .5) * 120; }
@@ -71,9 +71,9 @@
     const sd = new T.Vector3(Math.cos(a) * .7, sy, .45).normalize(); skyU.sd.value.copy(sd); skyU.night.value = night;
     const d = WX[wx.id]; wx.snow = lerp(wx.snow, d.snow, dt * .05); wx.fog = lerp(wx.fog, d.fog, dt * .05); wx.wind = lerp(wx.wind, d.wind, dt * .05); wx.grip = lerp(wx.grip, d.grip, dt * .05);
     const grey = clamp(wx.snow * .9 + (wx.id === 'fog' ? .7 : 0), 0, 1);
-    const top = new T.Color(0x3f7bd8).lerp(new T.Color(0x9aa8bc), grey).lerp(new T.Color(0x05070f), night), hor = new T.Color(0xd8e6f8).lerp(new T.Color(0xc8d0dc), grey).lerp(new T.Color(0xff9a6a), dusk * .6 * (1 - grey)).lerp(new T.Color(0x101828), night);
+    const top = new T.Color(0x3f7bd8).lerp(new T.Color(0x9aa8bc), grey).lerp(new T.Color(0x1e2c4c), night * .9), hor = new T.Color(0xd8e6f8).lerp(new T.Color(0xc8d0dc), grey).lerp(new T.Color(0xff9a6a), dusk * .6 * (1 - grey)).lerp(new T.Color(0x2e3c5c), night * .9);
     skyU.top.value.copy(top); skyU.hor.value.copy(hor); scene.fog.color.copy(hor); scene.fog.density = wx.fog * (1 + night * .3);
-    sun.intensity = (1.25 * (1 - night) + .08) * (1 - grey * .55); sun.color.set(dusk > .3 ? 0xffb080 : 0xfff2e0); hemi.intensity = .65 - night * .45 - grey * .1; hemi.color.copy(hor).lerp(new T.Color(0xffffff), .5);
+    sun.intensity = (1.25 * (1 - night) + .38 * night) * (1 - grey * .55); sun.color.set(night > .6 ? 0xa8bcff : dusk > .3 ? 0xffb080 : 0xfff2e0); hemi.intensity = .65 - night * .22 - grey * .1; hemi.color.copy(hor).lerp(new T.Color(0xffffff), .5);
     const sp = sd.y > -.05 ? sd : sd.clone().multiplyScalar(-1).setY(.4);
     sun.position.set(focus.x + sp.x * 300, focus.y + Math.max(.15, sp.y) * 300, focus.z + sp.z * 300); sun.target.position.copy(focus);
     sky.position.copy(cam.position);
@@ -118,13 +118,14 @@
   document.addEventListener('pointerlockchange', () => { mlock = document.pointerLockElement === renderer.domElement; });
   renderer.domElement.addEventListener('click', () => { if ((G.state === 'free' || G.state === 'race') && !('ontouchstart' in window) && !mlock) try { renderer.domElement.requestPointerLock(); } catch (e) { /* egal */ } });
   addEventListener('mousemove', (e) => { if (!mlock) return; orbitY -= e.movementX * .0035 * S.set.sens; orbitP = clamp(orbitP + e.movementY * .0025, -.3, .9); mIdle = 0; });
-  addEventListener('keydown', (e) => { if (e.code === 'KeyL' && (G.state === 'free' || G.state === 'race')) { if (mlock) document.exitPointerLock(); else try { renderer.domElement.requestPointerLock(); } catch (er) { /* egal */ } } });
+  const slI = document.createElement('div'); slI.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:50;background:rgba(10,20,40,.8);color:#9fd0ff;font:bold 15px Arial;padding:6px 12px;border-radius:10px;border:1px solid #4a8acf;display:none;pointer-events:none'; slI.textContent = '🔒 SHIFTLOCK – Maus steuert die Kamera (Shift zum Lösen)'; document.body.appendChild(slI); document.addEventListener('pointerlockchange', () => { slI.style.display = document.pointerLockElement === renderer.domElement ? 'block' : 'none'; });
+  addEventListener('keydown', (e) => { if ((e.code === 'KeyL' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat && (G.state === 'free' || G.state === 'race')) { if (mlock) document.exitPointerLock(); else try { renderer.domElement.requestPointerLock(); } catch (er) { /* egal */ } } });
   $('c').addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; audio(); });
   addEventListener('pointermove', (e) => { if (!drag) return; orbitY -= (e.clientX - drag.x) * .006 * S.set.sens; orbitP = clamp(orbitP + (e.clientY - drag.y) * .004, -.3, .9); drag.x = e.clientX; drag.y = e.clientY; });
   addEventListener('pointerup', () => { drag = null; });
   function input() {
     const l = K.KeyA || K.ArrowLeft || TI.l, r = K.KeyD || K.ArrowRight || TI.r;
-    return { thr: (K.KeyW || K.ArrowUp || TI.g) ? 1 : 0, brk: (K.KeyS || K.ArrowDown || TI.b) ? 1 : 0, steer: (l ? 1 : 0) - (r ? 1 : 0), hb: !!(K.Space || TI.h), boost: !!(K.ShiftLeft || K.ShiftRight || TI.n) };
+    return { thr: (K.KeyW || K.ArrowUp || TI.g) ? 1 : 0, brk: (K.KeyS || K.ArrowDown || TI.b) ? 1 : 0, steer: (l ? 1 : 0) - (r ? 1 : 0), hb: !!(K.Space || TI.h), boost: !!(K.KeyN || TI.n) };
   }
   // ---------- Zustand ----------
   const G = { state: 'menu', car: null, race: null, camMode: S.set.cam, t: 0, steerS: 0, msgT: 0, drift: 0, driftT: 0 };
@@ -225,7 +226,7 @@
     const C = G.car; if (!C) return; const fx = Math.sin(C.h), fz = Math.cos(C.h);
     const spd = Math.abs(C.speed || 0);
     if (G.camMode === 0) {
-      mIdle += dt; if (!drag && (!mlock || mIdle > 1.6)) { orbitY *= 1 - Math.min(1, dt * (mlock ? .8 : 1.5)); orbitP *= 1 - Math.min(1, dt * (mlock ? .8 : 1.5)); }
+      mIdle += dt; if (!drag && !mlock) { orbitY *= 1 - Math.min(1, dt * (mlock ? .8 : 1.5)); orbitP *= 1 - Math.min(1, dt * (mlock ? .8 : 1.5)); }
       const dist = 7 + C.model.len * .5 - Math.min(1.6, spd * .028), a = C.h + Math.PI + orbitY;
       const want = new T.Vector3(C.x + Math.sin(a) * dist, C.y + 2.3 - Math.min(.6, spd * .01) + C.model.cockpitY * .5 + orbitP * 6, C.z + Math.cos(a) * dist);
       const gy = SL.ground(want.x, want.z).h + 1.2; if (want.y < gy) want.y = gy;
@@ -316,7 +317,7 @@
     $('setBody').innerHTML = `<div class="set"><span>Grafik</span><div><button class="btn ${s.q === 0 ? 'pri' : ''}" data-q="0">Schnell</button> <button class="btn ${s.q === 1 ? 'pri' : ''}" data-q="1">Schön</button> <button class="btn ${s.q === 2 ? 'pri' : ''}" data-q="2">Ultra</button></div></div>
     <div class="set"><span>Lautstärke</span><input type="range" min="0" max="1" step=".05" value="${s.vol}" id="sV"></div><div class="set"><span>Musik</span><input type="range" min="0" max="1" step=".05" value="${s.mus}" id="sM"></div>
     <div class="set"><span>Kamera-Empfindlichkeit</span><input type="range" min=".3" max="2" step=".1" value="${s.sens}" id="sS"></div>
-    <div class="set"><span>Steuerung</span><span style="color:#8fa6c4;font-size:14px">WASD/Pfeile fahren · Leertaste Handbremse · Shift Nitro · C Kamera · E Aktion · R Reset · Esc Pause · Maus ziehen = Kamera drehen</span></div>`;
+    <div class="set"><span>Steuerung</span><span style="color:#8fa6c4;font-size:14px">WASD/Pfeile fahren · Leertaste Handbremse · Shift Shiftlock (Kamera mit Maus) · N Nitro · C Kamera · E Aktion · R Reset · Esc Pause · Maus ziehen = Kamera drehen</span></div>`;
     $('setBody').querySelectorAll('[data-q]').forEach((b) => b.onclick = () => { s.q = +b.dataset.q; applyQ(); save(); renderSettings(); });
     $('sV').oninput = (e) => { s.vol = +e.target.value; if (AC) AC.m.gain.value = s.vol; save(); }; $('sM').oninput = (e) => { s.mus = +e.target.value; save(); }; $('sS').oninput = (e) => { s.sens = +e.target.value; save(); };
   }
