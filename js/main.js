@@ -3,7 +3,7 @@
 // drei Kameras, Garage (Kauf, Lack, Felgen, Tuning), HUD (Tacho, Drehzahl, Gang, Minikarte), Ton, Speichern.
 (function () {
   const T = THREE, SL = window.SL, $ = (id) => document.getElementById(id), clamp = SL.clamp, lerp = SL.lerp;
-  const isTouch = matchMedia('(pointer:coarse)').matches;
+  const isTouch = (matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints > 1 && /Macintosh|iPad/.test(navigator.userAgent)));
   // ---------- Speicher ----------
   const DEF = { coins: 1500, owned: ['schneefuchs'], sel: 'schneefuchs', cust: {}, up: {}, best: {}, cry: [], views: [], set: { q: isTouch ? 0 : 1, vol: .8, mus: .4, sens: 1, cam: 0 } };
   let S; try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem('snowline-v1') || '{}')); } catch (e) { S = Object.assign({}, DEF); }
