@@ -114,7 +114,7 @@
   const bindT = (id, k) => { const b = $(id); const on = (e) => { e.preventDefault(); TI[k] = 1; audio(); }, off = (e) => { e.preventDefault(); TI[k] = 0; }; b.addEventListener('touchstart', on, { passive: false }); b.addEventListener('touchend', off, { passive: false }); b.addEventListener('mousedown', on); b.addEventListener('mouseup', off); };
   bindT('tL', 'l'); bindT('tR', 'r'); bindT('tG', 'g'); bindT('tB', 'b'); bindT('tH', 'h'); bindT('tN', 'n');
   $('tC').onclick = () => onKey('KeyC'); $('tE').onclick = () => onKey('KeyE'); $('tP').onclick = () => onKey('Escape');
-  let drag = null, orbitY = 0, orbitP = 0, mlock = false, mIdle = 9;
+  let drag = null, orbitY = 0, orbitP = 0, mlock = false, mIdle = 9, camZ = 1;
   document.addEventListener('pointerlockchange', () => { mlock = document.pointerLockElement === renderer.domElement; });
   window.lockMouse = () => { if (!isTouch && !mlock && (G.state === 'free' || G.state === 'race')) try { renderer.domElement.requestPointerLock(); } catch (e) { /* egal */ } };
   renderer.domElement.addEventListener('click', () => { if ((G.state === 'free' || G.state === 'race') && !isTouch && !mlock) try { renderer.domElement.requestPointerLock(); } catch (e) { /* egal */ } });
@@ -124,6 +124,12 @@
   $('c').addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; audio(); });
   addEventListener('pointermove', (e) => { if (!drag) return; orbitY -= (e.clientX - drag.x) * .006 * S.set.sens; orbitP = clamp(orbitP + (e.clientY - drag.y) * .004, -.3, .9); drag.x = e.clientX; drag.y = e.clientY; });
   addEventListener('pointerup', () => { drag = null; });
+  // Zoom: Mausrad am PC, zwei Finger (Pinch) am Handy
+  $('c').addEventListener('wheel', (e) => { camZ = clamp(camZ + Math.sign(e.deltaY) * .12, .55, 2.2); }, { passive: true });
+  { const PT = new Map(); let PIN = null; const gap = () => { const [A, B] = [...PT.values()]; return Math.hypot(A.x - B.x, A.y - B.y); };
+    $('c').addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') return; PT.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (PT.size === 2) { PIN = { d0: Math.max(30, gap()), z0: camZ }; drag = null; } });
+    addEventListener('pointermove', (e) => { const q = PT.get(e.pointerId); if (!q) return; q.x = e.clientX; q.y = e.clientY; if (PIN && PT.size >= 2) { drag = null; camZ = clamp(PIN.z0 + (PIN.d0 - gap()) / 180, .55, 2.2); } });
+    const pu = (e) => { PT.delete(e.pointerId); if (PT.size < 2) PIN = null; }; addEventListener('pointerup', pu); addEventListener('pointercancel', pu); }
   function input() {
     const l = K.KeyA || K.ArrowLeft || TI.l, r = K.KeyD || K.ArrowRight || TI.r;
     return { thr: (K.KeyW || K.ArrowUp || TI.g) ? 1 : 0, brk: (K.KeyS || K.ArrowDown || TI.b) ? 1 : 0, steer: (l ? 1 : 0) - (r ? 1 : 0), hb: !!(K.Space || TI.h), boost: !!(K.KeyN || TI.n) };
@@ -228,8 +234,8 @@
     const spd = Math.abs(C.speed || 0);
     if (G.camMode === 0) {
       mIdle += dt; if (!drag && !mlock) { orbitY *= 1 - Math.min(1, dt * (mlock ? .8 : 1.5)); orbitP *= 1 - Math.min(1, dt * (mlock ? .8 : 1.5)); }
-      const dist = 7 + C.model.len * .5 - Math.min(1.6, spd * .028), a = C.h + Math.PI + orbitY;
-      const want = new T.Vector3(C.x + Math.sin(a) * dist, C.y + 2.3 - Math.min(.6, spd * .01) + C.model.cockpitY * .5 + orbitP * 6, C.z + Math.cos(a) * dist);
+      const dist = (7 + C.model.len * .5) * camZ - Math.min(1.6, spd * .028), a = C.h + Math.PI + orbitY;
+      const want = new T.Vector3(C.x + Math.sin(a) * dist, C.y + 2.3 * Math.sqrt(camZ) - Math.min(.6, spd * .01) + C.model.cockpitY * .5 + orbitP * 6, C.z + Math.cos(a) * dist);
       const gy = SL.ground(want.x, want.z).h + 1.2; if (want.y < gy) want.y = gy;
       camPos.lerp(want, Math.min(1, dt * 5)); camLook.lerp(new T.Vector3(C.x + fx * 4, C.y + 1.4, C.z + fz * 4), Math.min(1, dt * 8));
       cam.position.copy(camPos); cam.lookAt(camLook); cam.fov = lerp(cam.fov, 60 + Math.min(22, spd * .35), dt * 3);
